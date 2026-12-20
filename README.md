@@ -1,8 +1,22 @@
-# Yamabiko 山彦
+<h1 align="center">Yamabiko <sub>山彦</sub></h1>
 
-La réverbération de Kotoba Audio. VST3 et Standalone (AU sur macOS), C++20 et JUCE 8.0.15.
+<p align="center">
+  <b>La réverbération de Kotoba Audio, habillée en Windows Vista.</b><br>
+  VST3 · AU · Standalone — C++20 et JUCE 8
+</p>
 
-Ce qui est vérifié ou non : voir [RAPPORT.md](RAPPORT.md).
+<p align="center">
+  <a href="https://github.com/kotoba-audio/Yamabiko/actions/workflows/ci.yml"><img src="https://github.com/kotoba-audio/Yamabiko/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/JUCE-8.0.15-black" alt="JUCE 8.0.15">
+  <img src="https://img.shields.io/badge/C%2B%2B-20-black" alt="C++20">
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-black" alt="Windows, macOS, Linux">
+</p>
+
+<p align="center"><img src="docs/assets/yamabiko.png" alt="Interface de Yamabiko" width="540"></p>
+
+---
+
+**Yamabiko** (山彦, « l'écho de la montagne ») est une réverbération avec des fonctions qu'on croise peu. Version 0.1.0 : elle n'a pas encore été réglée à l'oreille. Ce qui est vérifié ou non : voir [RAPPORT.md](RAPPORT.md).
 
 ## Fonctions
 
@@ -39,6 +53,11 @@ Les binaires sont dans `build/Yamabiko_artefacts/Release/`. Dépendances Linux :
 
 Sous Linux sans écran, préfixer par `xvfb-run -a`.
 
+## Intégration continue
+
+- **CI** (`ci.yml`) : compilation et tests sur Linux, macOS (Universal) et Windows, puis validation du VST3 avec [pluginval](https://github.com/Tracktion/pluginval) (niveau 5).
+- **Build VST3** (`build-vst3.yml`) : à chaque push sur `main`, le VST3 est compilé pour les trois systèmes et publié dans une release `v<version>-build.<n>`.
+
 ## Arborescence
 
 ```
@@ -53,3 +72,5 @@ docs/         captures
 ## Licence
 
 Code sous licence MIT (voir `LICENSE`). JUCE est distribué sous licence AGPLv3 ou commerciale.
+
+<p align="center"><sub>Fait par <a href="https://github.com/kotoba-audio">Kotoba Audio</a></sub></p>

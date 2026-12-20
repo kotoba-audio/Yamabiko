@@ -32,9 +32,6 @@ Si la sortie dépasse 0 dBFS : couper la queue, couper la sortie, afficher l'éc
 - VST3 et Standalone compilent sans avertissement dans le code du projet.
 - Tests DSP : stabilité (aucun NaN, pas d'emballement aux réglages extrêmes), déclin mesuré proche du réglage, Freeze stable, coupure à la saturation, chaque fonction spéciale a un test.
 - `pluginval --strictness-level 8` passe.
-- Un outil de rendu produit des WAV de chaque algorithme et fonction, à écouter par Nathan.
+- Un outil de rendu produit des WAV de chaque algorithme et fonction, à écouter.
 - Une capture PNG de l'UI est comparée à la maquette.
 - `RAPPORT.md` dit ce qui marche, ce qui n'est pas vérifié (le son à l'oreille, la version macOS) et les limites.
-
-## Règles
-Commits git réguliers dans ce dossier. Ne rien publier, ne pousser sur aucun dépôt distant, ne toucher à rien hors de `/work`.

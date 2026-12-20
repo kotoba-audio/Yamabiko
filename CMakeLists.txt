@@ -13,6 +13,11 @@ endif()
 
 option(YAMABIKO_BUILD_TESTS "Build the DSP test, the renderer and the UI snapshot tool" ON)
 
+# The sources hold UTF-8 text (山彦); MSVC assumes the system code page otherwise.
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
 include(cmake/Dependencies.cmake)
 
 juce_add_binary_data(YamabikoResources
