@@ -2,7 +2,7 @@
 
 #include "dsp/Util.h"
 
-/** The reverb itself: early reflections + input diffusion + 8-line feedback delay network
+/** The reverb itself: early reflections + input diffusion + 16-line feedback delay network
     with a Hadamard mixing matrix and per-band decay in the loop. */
 namespace kotoba::yamabiko::dsp
 {
@@ -10,7 +10,7 @@ enum class Algo { Room = 0, Hall, Plate, Chamber };
 
 struct AlgoSpec
 {
-    float line[8];     ///< loop delays, ms (at size 50 %)
+    float line[8];     ///< loop delays, ms (at size 50 %); lines 9-16 are longer copies of these
     float diffMs[4];   ///< input all-pass lengths, ms
     float erMs[8];     ///< early reflection taps, ms
     float erGain;      ///< level of the early reflections
@@ -30,7 +30,7 @@ inline const AlgoSpec& algoSpec(Algo a)
         {{43.7f, 53.1f, 61.3f, 68.9f, 77.3f, 86.1f, 95.9f, 104.3f}, {8.9f, 13.1f, 19.7f, 27.3f},
          {17.0f, 23.9f, 31.1f, 38.7f, 46.3f, 57.1f, 66.9f, 79.7f}, 0.35f, 1.0f, 0.35f, 4000.0f, 11000.0f},
         // Plate: dense from the first sample, bright, no early reflections.
-        {{17.9f, 21.1f, 24.7f, 28.3f, 31.9f, 35.3f, 39.7f, 44.9f}, {1.1f, 1.7f, 2.9f, 4.3f},
+        {{24.1f, 28.7f, 33.5f, 38.3f, 43.3f, 47.9f, 53.9f, 60.7f}, {1.1f, 1.7f, 2.9f, 4.3f},
          {1, 2, 3, 4, 5, 6, 7, 8}, 0.0f, 1.1f, 0.15f, 7500.0f, 18000.0f},
         // Chamber: medium, dense early reflections, warm.
         {{23.3f, 27.9f, 33.1f, 37.7f, 43.1f, 48.7f, 54.1f, 61.7f}, {3.7f, 5.9f, 8.3f, 11.9f},
@@ -67,7 +67,7 @@ struct Crusher
 class Fdn
 {
 public:
-    static constexpr int kLines = 8;
+    static constexpr int kLines = 16;
 
     void prepare(double sampleRate)
     {
@@ -117,7 +117,9 @@ public:
         float meanSq = 0.0f;
         for (int i = 0; i < kLines; ++i)
         {
-            target[i] = std::max(8.0f, s.line[i] * scale * ms);
+            // Twice the lines, twice the modes: fewer notes ring out from the others.
+            const float base = i < 8 ? s.line[i] : s.line[i - 8] * 1.27f + 1.7f;
+            target[i] = std::max(8.0f, base * scale * ms);
             const float t = snap ? target[i] : len[i];
             const float secs = t / static_cast<float>(sr);
             auto gain = [&](float mult) { return std::pow(10.0f, -3.0f * secs / (p.t60 * mult)); };
@@ -136,7 +138,7 @@ public:
         for (int i = 0; i < 8; ++i)
             erLen[i] = std::max(1, static_cast<int>(s.erMs[i] * scale * ms));
         // Longer tails hold more energy: partly compensate so the loudness stays usable.
-        inGain = 0.5f * std::sqrt(std::max(1.0f - meanSq, 0.04f));
+        inGain = 0.35f * std::sqrt(std::max(1.0f - meanSq, 0.04f));
         highA = timeCoef(1.0 / (2.0 * kPi * s.highCross), sr);
         toneA = timeCoef(1.0 / (2.0 * kPi * s.toneHz), sr);
         if (snap)
@@ -187,7 +189,7 @@ public:
             else
             {
                 const float m = modDepth > 0.0f
-                                    ? modDepth * static_cast<float>(std::sin(2.0 * kPi * (phase + i / 8.0)))
+                                    ? modDepth * static_cast<float>(std::sin(2.0 * kPi * (phase + i * 5.0 / kLines)))
                                     : 0.0f;
                 y[i] = lines[i].readFrac(std::max(2.0f, len[i] + m));
             }
@@ -202,7 +204,7 @@ public:
             }
         }
 
-        // Fast Hadamard transform (orthogonal once scaled by 1/sqrt(8)).
+        // Fast Hadamard transform (orthogonal once scaled by 1/sqrt(16)).
         for (int h = 1; h < kLines; h *= 2)
             for (int i = 0; i < kLines; i += 2 * h)
                 for (int j = i; j < i + h; ++j)
@@ -211,11 +213,16 @@ public:
                     z[j] = a + b;
                     z[j + h] = a - b;
                 }
+        float lateL = 0.0f, lateR = 0.0f;
         for (int i = 0; i < kLines; ++i)
-            lines[i].push(undenorm(z[i] * 0.35355339f + in[i & 1] * inGain * (((i >> 1) & 1) != 0 ? -1.0f : 1.0f)));
-
-        const float lateL = (y[0] - y[2] + y[4] - y[6] + y[1] - y[3]) * s.lateGain * 0.7f;
-        const float lateR = (y[1] + y[3] - y[5] - y[7] + y[0] - y[4]) * s.lateGain * 0.7f;
+        {
+            lines[i].push(undenorm(z[i] * 0.25f + in[i & 1] * inGain * ((i & 2) != 0 ? -1.0f : 1.0f)));
+            // Two different sign patterns so that left and right are decorrelated.
+            lateL += (((i >> 1) ^ (i >> 3)) & 1) != 0 ? -y[i] : y[i];
+            lateR += (((i >> 2) ^ i) & 1) != 0 ? -y[i] : y[i];
+        }
+        lateL *= s.lateGain * 0.42f;
+        lateR *= s.lateGain * 0.42f;
         const float l = lateL + early[0] * s.erGain, r = lateR + early[1] * s.erGain;
         // The colour filter sits outside the loop, so it does not change the decay time.
         outL = tone[0].lp(l, toneA);

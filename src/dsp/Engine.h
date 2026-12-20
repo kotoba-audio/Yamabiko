@@ -84,7 +84,6 @@ public:
     bool isClipped() const { return clipped; }
     int purgeCount() const { return purges; }
     int throwCount() const { return thrower.throwCount(); }
-    bool waitingForPhraseEnd() const { return thrower.waiting(); }
     bool isEmptying() const { return emptying || fade < 1.0f; }
 
     void process(float* left, float* right, int numSamples, const Params& p)
@@ -97,7 +96,8 @@ public:
         }
 
         // Changing the routing or an algorithm goes through the same short fade as a purge.
-        const bool routingChanged = first ? false : (p.split != split || (p.split ? (p.algoC != algo[0] || p.algoD != algo[1]) : p.algo != algo[0]));
+        const bool routingChanged =
+            !first && (p.split != split || (p.split ? (p.algoC != algo[0] || p.algoD != algo[1]) : p.algo != algo[0]));
         if (first)
             applyRouting(p);
         else if (routingChanged)
@@ -240,7 +240,7 @@ private:
             fdn[1].set(algo[1], f);
         tuned.set(p.key, p.major);
         preTarget = std::clamp(static_cast<float>(p.preDelayMs * 0.001 * sr), 0.0f, static_cast<float>(1.55 * sr));
-        if (p.lowCutHz != lastLowCut || p.highCutHz != lastHighCut)
+        if (std::abs(p.lowCutHz - lastLowCut) > 0.01f || std::abs(p.highCutHz - lastHighCut) > 0.01f)
         {
             lastLowCut = p.lowCutHz;
             lastHighCut = p.highCutHz;

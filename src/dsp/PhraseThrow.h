@@ -82,7 +82,6 @@ public:
     }
 
     int throwCount() const { return throws; }
-    bool waiting() const { return pending; }
 
 private:
     double sr = 48000.0;

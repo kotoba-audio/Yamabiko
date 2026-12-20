@@ -4,9 +4,22 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <new>
 #include <random>
 
 using namespace kotoba::yamabiko::dsp;
+
+// Counts every heap allocation of this program, to prove the audio path makes none.
+static long allocations = 0;
+void* operator new(std::size_t n)
+{
+    ++allocations;
+    if (void* p = std::malloc(n))
+        return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 static int failures = 0;
 static void check(bool ok, const char* what, double a = 0, double b = 0)
@@ -363,6 +376,22 @@ static void tunedTail()
         ratio[on] = in / off;
     }
     check(ratio[1] > 5.0 * ratio[0], "tail resonates on the notes of the key", ratio[1], ratio[0]);
+
+    // A held note on a resonance must not get much louder than the plain tail.
+    double level[2], peak[2] = {0, 0};
+    for (int on = 0; on < 2; ++on)
+    {
+        Params p = wetOnly();
+        p.tune = on != 0;
+        p.tuneAmount = 1.0f;
+        Engine e;
+        e.prepare(SR);
+        const auto out = run(e, p, 4.0, chordSignal({69}, 0.1f));
+        level[on] = rms(out.l, 2.0, 4.0);
+        for (float v : out.l)
+            peak[on] = std::max(peak[on], static_cast<double>(std::abs(v)));
+    }
+    check(level[1] < 2.0 * level[0] && peak[1] < 2.0 * peak[0], "tuning does not boost a note on the key", peak[1], peak[0]);
 }
 
 static void bounceDecay()
@@ -410,8 +439,32 @@ static void dynamicsAndTiming()
     check(rms(late.l, 0.0, 0.249) < 1e-7 && rms(late.l, 0.25, 0.6) > 1e-5, "pre-delay delays the reverb");
 }
 
+static void noAllocationWhileProcessing()
+{
+    Engine e;
+    e.prepare(SR);
+    Params p;
+    p.purge = p.tune = p.crush = p.phraseThrow = true;
+    std::vector<float> l(512), r(512);
+    const long before = allocations;
+    for (int i = 0; i < 1000; ++i)
+    {
+        std::fill(l.begin(), l.end(), i % 100 < 50 ? 0.1f : 0.0f);
+        std::fill(r.begin(), r.end(), i % 100 < 50 ? 0.1f : 0.0f);
+        p.split = i > 300;
+        p.algo = static_cast<Algo>((i / 200) % 4);
+        p.outGainDb = i > 900 ? 40.0f : 0.0f; // ends by tripping the cut-out
+        if (i == 500)
+            e.emptyNow();
+        e.process(l.data(), r.data(), 512, p);
+    }
+    check(e.isClipped(), "the cut-out tripped in the allocation test");
+    check(allocations == before, "no allocation in process()", static_cast<double>(allocations - before));
+}
+
 int main()
 {
+    noAllocationWhileProcessing();
     stability();
     decayTimes();
     algorithmsDiffer();
