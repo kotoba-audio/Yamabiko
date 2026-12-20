@@ -1,0 +1,4 @@
+build/
+.deps/
+renders/
+.DS_Store
