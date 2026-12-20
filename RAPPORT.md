@@ -73,7 +73,7 @@ fonctions (pire bloc : 19 %).
   qui dépasse sera silencieux à partir de là.
 - **Bounce Decay** : la troncature raccourcit un peu la queue en plus de la salir. Elle est ignorée pendant Freeze.
 - **Tuned Tail** agit sur le signal réverbéré, hors de la boucle : il colore la queue sans l'allonger.
-- **Résonances** : avec 16 lignes, les notes les plus favorisées ressortent d'environ 11 à 17 dB au-dessus de la
+- **Résonances** : avec 16 lignes, les notes les plus favorisées ressortent d'environ 11 à 14 dB au-dessus de la
   médiane. Plate est le plus marqué : à surveiller sur les notes tenues.
 - Bouger Size pendant une queue fait glisser la hauteur. Changer d'algorithme coupe la queue (fondu court).
 - Stéréo vers stéréo seulement. Sans tempo de l'hôte, la synchro utilise 120 bpm.
